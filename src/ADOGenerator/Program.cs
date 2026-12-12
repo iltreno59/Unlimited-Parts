@@ -1,4 +1,5 @@
-﻿using ADOGenerator;
+// Домашняя страница.
+using ADOGenerator;
 using ADOGenerator.IServices;
 using ADOGenerator.Models;
 using ADOGenerator.Services;

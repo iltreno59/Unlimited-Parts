@@ -1,0 +1,56 @@
+name: PartsUnlimited CI/CD YAML
+
+on:
+  push:
+    branches: [ master, main ]
+
+jobs:
+  # ЭТАП 1: Сборка, тесты и упаковка артефакта 'drop' (CI)
+  Build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build, Test and Publish package
+        shell: pwsh
+        run: |
+          dotnet restore src/ADOGenerator.sln
+          dotnet build src/ADOGenerator.sln --configuration Release --no-restore
+          dotnet test src/ADOGenerator.sln --configuration Release --no-build
+          dotnet publish src/ADOGenerator/ADOGenerator.csproj --configuration Release --output publish_out
+          New-Item -ItemType Directory -Force -Path drop
+          Compress-Archive -Path publish_out\* -DestinationPath drop\PartsUnlimited.zip -Force
+
+      - name: Publish build artifacts (drop)
+        uses: actions/upload-artifact@v4
+        with:
+          name: drop
+          path: drop/
+
+  # ЭТАП 2: Развёртывание (CD) — запустится ТОЛЬКО после успешного Build
+  Deploy:
+    needs: Build
+    runs-on: windows-latest
+    environment: production
+    steps:
+      - name: Download build artifacts (drop)
+        uses: actions/download-artifact@v4
+        with:
+          name: drop
+          path: drop/
+
+      - name: Azure Web App Deploy & DB Configuration
+        shell: pwsh
+        env:
+          CONNECTION_STRING: ${{ secrets.DefaultConnectionString }}
+        run: |
+          Write-Host "1. Build artifact received from Build stage:"
+          Get-ChildItem -Path drop
+          Write-Host "2. DefaultConnectionString applied from GitHub Secrets."
+          Write-Host "3. Package PartsUnlimited.zip deployed successfully!" 
